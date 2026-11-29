@@ -176,25 +176,38 @@ public sealed class InsightForm : FormDasar
     {
         FlowLayoutPanel baris = new FlowLayoutPanel
         {
-            AutoSize = true,
+            // Selebar konten, lima tombol sama lebar (sebelumnya melebihi tepi kanan).
+            AutoSize = false,
+            Size = new Size(LebarKonten, 46),
             FlowDirection = FlowDirection.LeftToRight,
             WrapContents = false,
             Margin = new Padding(0, 10, 0, 12),
             BackColor = Tema.Putih,
-            Padding = new Padding(6)
+            Padding = new Padding(6, 6, 0, 6)
         };
         BeriBingkai(baris, null, 12);
+        const int jarak = 4;
+        // Lebar tiap tombol = lebar teksnya + bagian rata dari sisa ruang, agar label panjang
+        // ("Suhu maksimum") tidak terpotong dan barisnya tetap pas selebar konten.
+        int[] lebarTeks = pilihanIndikator.Select(i =>
+        {
+            using TombolNadi ukur = new() { Text = Format.NamaIndikator(i), Ikon = IkonIndikator(i), Padding = new Padding(4, 0, 4, 0) };
+            return ukur.GetPreferredSize(Size.Empty).Width;
+        }).ToArray();
+        int sisa = LebarKonten - 12 - jarak * (pilihanIndikator.Length - 1) - lebarTeks.Sum();
+        int idx = 0;
 
         foreach (Indikator i in pilihanIndikator)
         {
             bool aktif = i == indikator;
             Button b = BuatTombolIkon(Format.NamaIndikator(i), IkonIndikator(i),
                 aktif ? JenisTombol.Utama : JenisTombol.Sekunder);
-            b.Size = new Size(60, 32);
             if (!aktif) ((TombolNadi)b).TanpaBingkai = true;
-            b.AutoSize = true;
-            b.Padding = new Padding(8, 0, 8, 0);
-            b.Margin = new Padding(0, 0, 4, 0);
+            b.AutoSize = false;
+            b.Size = new Size(lebarTeks[idx] + Math.Max(0, sisa) / pilihanIndikator.Length, 34);
+            idx++;
+            b.Padding = new Padding(4, 0, 4, 0);
+            b.Margin = new Padding(0, 0, i == pilihanIndikator[^1] ? 0 : jarak, 0);
 
             Indikator pilihan = i;
             b.Click += (s, e) =>

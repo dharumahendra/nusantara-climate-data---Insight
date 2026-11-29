@@ -72,6 +72,7 @@ public abstract class FormDasar : Form
         Panel baru = BuatHalaman(out FlowLayoutPanel kolom);
         BangunKonten(kolom);
         PasangJejakTahap(kolom);
+        TerapkanLatarTembus(baru);
 
         content.SuspendLayout();
         Panel? lama = halaman;
@@ -84,6 +85,19 @@ public abstract class FormDasar : Form
         Wilayah? w = StatusAplikasi.WilayahAktif;
         lblWilayahAktif.Text = w == null ? "Belum dipilih" : w.Kota;
         lblProvinsiAktif.Text = w?.Provinsi ?? "Pilih di Dashboard";
+
+        // Fokus awal ke menu aktif (tanpa cincin fokus), bukan ke isian pertama, supaya
+        // teks combo/API key tidak langsung tersorot biru saat halaman dibuka.
+        if (navAktif != null && IsHandleCreated)
+            BeginInvoke(() => { if (!navAktif.IsDisposed && ActiveControl is not TextBoxBase) navAktif.Focus(); });
+    }
+
+    private ItemNav? navAktif;
+
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        navAktif?.Focus();
     }
 
     // Judul halaman (label 24pt pertama) dipasangkan dengan penanda tahap
@@ -154,6 +168,7 @@ public abstract class FormDasar : Form
         foreach (var (teks, ikon, tujuan) in menuNavigasi)
         {
             ItemNav item = new ItemNav(teks, ikon, tujuan == GetType());
+            if (tujuan == GetType()) navAktif = item;
             item.Click += (s, e) => Navigasi.Buka(tujuan, this);
             if (tujuan == typeof(PengaturanForm))
             {
@@ -286,6 +301,9 @@ public abstract class FormDasar : Form
             MaximumSize = new Size(lebar, 0),
             BackColor = latar ?? Tema.Putih,
             Padding = new Padding(18, 16, 16, 14),
+            // Tanpa margin samping bawaan (3 px) yang membuat kolom bertumpuk melebar
+            // dan kolom kanan melewati tepi konten.
+            Margin = new Padding(0, 0, 0, 14),
         };
         BeriBingkai(panel, garis);
         panel.Controls.Add(BuatJudulIkon(judul, ikon));
@@ -335,15 +353,34 @@ public abstract class FormDasar : Form
     protected static Button BuatTombolBahaya(string teks, int lebar = 180, int tinggi = 40) =>
         new TombolNadi(JenisTombol.Bahaya) { Text = teks, Size = new Size(lebar, tinggi), AutoSize = true };
 
+    // Combo digambar sendiri: teks combo bawaan Windows memakai metrik font yang tidak cocok
+    // dengan Plus Jakarta Sans sehingga turun ke bawah/terpotong. Di sini teks diletakkan
+    // tepat di tengah, tanpa sorotan biru di kotak yang tertutup.
     protected static ComboBox BuatCombo(int lebar)
     {
-        return new ComboBox
+        ComboBox combo = new ComboBox
         {
             Width = lebar,
             DropDownStyle = ComboBoxStyle.DropDownList,
             Font = Tema.Huruf(10),
-            Margin = new Padding(0)
+            Margin = new Padding(0),
+            DrawMode = DrawMode.OwnerDrawFixed,
+            IntegralHeight = false,
         };
+        combo.ItemHeight = TextRenderer.MeasureText("Ag", combo.Font).Height + 4;
+        combo.DrawItem += (s, e) =>
+        {
+            bool kotakUtama = (e.State & DrawItemState.ComboBoxEdit) != 0;
+            bool disorot = !kotakUtama && (e.State & DrawItemState.Selected) != 0;
+            Color latar = kotakUtama ? combo.BackColor : disorot ? Tema.TealMuda : Tema.Putih;
+            using (SolidBrush b = new(latar)) e.Graphics.FillRectangle(b, e.Bounds);
+            if (e.Index < 0) return;
+            Rectangle r = new(e.Bounds.X + (kotakUtama ? 2 : 8), e.Bounds.Y, e.Bounds.Width - 10, e.Bounds.Height);
+            TextRenderer.DrawText(e.Graphics, combo.GetItemText(combo.Items[e.Index]), combo.Font, r,
+                disorot ? Tema.TealTeks : Tema.Navy,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+        };
+        return combo;
     }
 
     protected static Control BuatGrupField(string judul, Control isi, Color? penanda = null)
@@ -358,6 +395,26 @@ public abstract class FormDasar : Form
         };
         grup.Controls.Add(BuatLabel(judul, 10.5f, true));
         grup.Controls.Add(isi);
+        return grup;
+    }
+
+    // Tombol di ujung baris field: diberi label kosong setinggi label field, dan tingginya
+    // disamakan dengan kotak isian, agar sejajar seperti desain.
+    protected static Control BuatGrupTombol(Button tombol, int lebar, Control grupAcuan)
+    {
+        int tinggi = grupAcuan.Controls.Count > 1 ? grupAcuan.Controls[1].Height : 38;
+        tombol.AutoSize = false;
+        tombol.Size = new Size(lebar, tinggi);
+        tombol.Margin = new Padding(0);
+        FlowLayoutPanel grup = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            FlowDirection = FlowDirection.TopDown,
+            WrapContents = false,
+            Margin = new Padding(0)
+        };
+        grup.Controls.Add(BuatLabel(" ", 10.5f, true));
+        grup.Controls.Add(tombol);
         return grup;
     }
 
@@ -383,9 +440,16 @@ public abstract class FormDasar : Form
 
         isi.Margin = new Padding(0);
         isi.BackColor = Tema.Latar;
-        if (isi is TextBox t) t.BorderStyle = BorderStyle.None;
+        if (isi is TextBox t)
+        {
+            t.BorderStyle = BorderStyle.None;
+            // Tinggi bawaan TextBox terlalu pendek untuk font ini (placeholder terpotong di bawah).
+            t.AutoSize = false;
+            t.Height = TextRenderer.MeasureText("Ag", t.Font).Height + 2;
+        }
         if (isi is ComboBox c) c.FlatStyle = FlatStyle.Flat;
-        int tinggi = Math.Max(36, isi.Height + 14);
+        // Semua kotak isian setinggi sama (42), agar pencarian dan combo sejajar dalam satu baris.
+        int tinggi = Math.Max(42, isi.Height + 8);
         isi.Location = new Point(x, (tinggi - isi.Height) / 2);
         kotak.Controls.Add(isi);
 
@@ -422,42 +486,62 @@ public abstract class FormDasar : Form
         return baris;
     }
 
+    // Jarak antarkartu angka; empat kartu pas selebar konten (tidak terpotong di kanan).
+    protected const int JarakKartu = 12;
+    protected const int LebarKartuAngka = (LebarKonten - 3 * JarakKartu) / 4;
+
     protected static FlowLayoutPanel BuatBarisKartu()
     {
-        return new FlowLayoutPanel
+        FlowLayoutPanel baris = new FlowLayoutPanel
         {
             AutoSize = true,
             FlowDirection = FlowDirection.LeftToRight,
             WrapContents = true,
-            MaximumSize = new Size(LebarKonten + 20, 0),
-            Margin = new Padding(0, 12, 0, 0)
+            MaximumSize = new Size(LebarKonten + JarakKartu, 0),
+            Margin = new Padding(0, 12, 0, 2)
         };
+        return baris;
     }
 
     protected static Panel BuatKartu(string judul, string nilai, string keterangan)
     {
         Panel kartu = new Panel
         {
-            Size = new Size(183, 118),
+            Size = new Size(LebarKartuAngka, 118),
             BackColor = Tema.Putih,
-            Margin = new Padding(0, 0, 16, 16)
+            Margin = new Padding(0, 0, JarakKartu, JarakKartu)
         };
         BeriBingkai(kartu);
+        int lebarDalam = LebarKartuAngka - 30;
 
         var (ikon, latar, warnaIkon) = IkonKartu(judul);
-        kartu.Controls.Add(new ChipIkon(ikon, latar, warnaIkon) { Location = new Point(14, 14) });
+        kartu.Controls.Add(new ChipIkon(ikon, latar, warnaIkon) { Location = new Point(15, 15) });
 
-        Label lblJudul = BuatLabel(judul, 8, true, Tema.Teks, 112);
-        lblJudul.Location = new Point(46, 19);
-
-        Label lblNilai = BuatLabel(nilai, 17, true, Tema.Navy, 150);
-        lblNilai.Location = new Point(12, 46);
-
-        Label lblKeterangan = BuatLabel(keterangan, 8.5f, false, Tema.TeksRedup, 150);
-        lblKeterangan.Location = new Point(14, 90);
-
+        Label lblJudul = BuatLabel(judul, 8, true, Tema.Teks, lebarDalam - 32);
+        lblJudul.Location = new Point(48, 20);
         kartu.Controls.Add(lblJudul);
+
+        // Desain: angka besar dengan satuan lebih kecil di sebelahnya ("24,7 °C").
+        int pisah = nilai.IndexOf(' ');
+        string angka = pisah > 0 ? nilai[..pisah] : nilai;
+        string? satuan = pisah > 0 ? nilai[(pisah + 1)..] : null;
+        Label lblNilai = BuatLabel(angka, 19, true, Tema.Navy);
+        lblNilai.Location = new Point(12, 46);
         kartu.Controls.Add(lblNilai);
+        if (satuan != null)
+        {
+            Label lblSatuan = BuatLabel(satuan, 10.5f, false, Tema.Teks);
+            // Lebar teks tanpa padding label, agar satuan menempel pada angka.
+            int x = lblNilai.Left + TextRenderer.MeasureText(angka, lblNilai.Font, Size.Empty,
+                TextFormatFlags.NoPadding).Width + 6;
+            lblSatuan.Location = new Point(x, lblNilai.Top + lblNilai.PreferredHeight - lblSatuan.PreferredHeight - 4);
+            kartu.Controls.Add(lblSatuan);
+            // Kotak label angka (dengan padding) menutupi tepi kiri satuan bila satuan di belakang.
+            lblSatuan.BringToFront();
+        }
+
+        Label lblKeterangan = BuatLabel(keterangan, 8.5f, false, Tema.TeksRedup, lebarDalam);
+        lblKeterangan.Location = new Point(15, 88);
         kartu.Controls.Add(lblKeterangan);
         return kartu;
     }
@@ -499,21 +583,56 @@ public abstract class FormDasar : Form
     // Bingkai bersudut bulat: sudut di luar bentuk diisi warna induk.
     protected static void BeriBingkai(Control c, Color? garis = null, int jari = 14)
     {
+        Tema.TandaiBerbingkai(c);
         c.Resize += (s, e) => c.Invalidate();
         c.Paint += (s, e) =>
         {
             Graphics g = e.Graphics;
-            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             using var p = Tema.Bulat(new RectangleF(0.5f, 0.5f, c.Width - 1.5f, c.Height - 1.5f), jari);
-            using (Region sudut = new Region(new Rectangle(0, 0, c.Width, c.Height)))
-            using (SolidBrush b = new SolidBrush(Tema.LatarInduk(c)))
+            // Latar di belakang kartu digambar ke bitmap, lalu hanya sudut di luar bentuk
+            // bulat yang diisi dengannya (FillRegion, seperti sebelumnya).
+            using (Bitmap latar = new Bitmap(Math.Max(1, c.Width), Math.Max(1, c.Height)))
             {
+                using (Graphics gl = Graphics.FromImage(latar)) Tema.IsiLatarInduk(c, gl);
+                using Region sudut = new Region(new Rectangle(0, 0, c.Width, c.Height));
                 sudut.Exclude(p);
-                g.FillRegion(b, sudut);
+                using TextureBrush kuas = new TextureBrush(latar);
+                g.FillRegion(kuas, sudut);
             }
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             using Pen pen = new Pen(garis ?? Tema.Garis);
             g.DrawPath(pen, p);
         };
+    }
+
+    // Wadah tata letak (baris, kolom) di atas latar halaman dibuat ikut menampilkan ornamen
+    // latar, dan label di atasnya dibuat transparan. Kartu berbingkai dilewati karena
+    // menggambar latarnya sendiri. Kontrol yang ditambahkan kemudian ikut diproses.
+    private static void TerapkanLatarTembus(Control wadah)
+    {
+        if (wadah is not PanelLatar)
+        {
+            if (Tema.Tembus(wadah)) return;
+            Tema.TandaiTembus(wadah);
+            wadah.BackColor = Tema.Latar;
+            typeof(Control).GetProperty("DoubleBuffered",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.SetValue(wadah, true);
+            wadah.Paint += (s, e) => PanelLatar.GambarDi(wadah, e.Graphics);
+        }
+        wadah.ControlAdded += (s, e) => { if (e.Control != null) ProsesAnakLatar(e.Control); };
+        foreach (Control anak in wadah.Controls) ProsesAnakLatar(anak);
+    }
+
+    private static void ProsesAnakLatar(Control anak)
+    {
+        if (Tema.Berbingkai(anak)) return;
+        bool latarHalaman = anak.BackColor.A < 255 || anak.BackColor == Tema.Latar;
+        if (!latarHalaman) return;
+        Type t = anak.GetType();
+        if (t == typeof(Panel) || t == typeof(FlowLayoutPanel) || t == typeof(TableLayoutPanel))
+            TerapkanLatarTembus(anak);
+        else if (anak is Label or CheckBox or RadioButton)
+            anak.BackColor = Color.Transparent;
     }
 
     // Keadaan kosong (PRD §13): dipakai saat belum ada data untuk ditampilkan.

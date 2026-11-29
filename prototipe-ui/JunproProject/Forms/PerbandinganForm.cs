@@ -32,8 +32,9 @@ public sealed class PerbandinganForm : FormDasar
         Wilayah b = wilayahB ??= DataIklim.SemuaWilayah.First(w => w.Provinsi != a.Provinsi);
 
         // --- Filter ---
-        ComboBox cmbA = BuatCombo(178);
-        ComboBox cmbB = BuatCombo(178);
+        // Lebar dihitung agar tiga field + tombol muat dalam kartu (sebelumnya tombol terpotong).
+        ComboBox cmbA = BuatCombo(170);
+        ComboBox cmbB = BuatCombo(170);
         ComboBox cmbIndikator = BuatCombo(112);
         cmbA.Font = cmbB.Font = cmbIndikator.Font = Tema.Huruf(9);
         cmbA.DropDownWidth = cmbB.DropDownWidth = 280;
@@ -48,7 +49,6 @@ public sealed class PerbandinganForm : FormDasar
         cmbIndikator.SelectedIndex = Array.IndexOf(pilihanIndikator, indikator);
 
         Button bandingkan = BuatTombolIkon("Bandingkan", "\uE8AB", JenisTombol.Utama);
-        bandingkan.Margin = new Padding(0, 22, 0, 0);
 
         Control peringatan = BuatStatus(
             "Wilayah A dan Wilayah B sama. Pilih dua wilayah yang berbeda untuk dibandingkan — " +
@@ -78,12 +78,13 @@ public sealed class PerbandinganForm : FormDasar
             AutoSize = true,
             FlowDirection = FlowDirection.LeftToRight,
             WrapContents = false,
-            Margin = new Padding(0, 16, 0, 8)
+            Margin = new Padding(0, 2, 0, 2)
         };
         filter.Controls.Add(BuatGrupField("Wilayah A", cmbA, Tema.Oranye));
         filter.Controls.Add(BuatGrupField("Wilayah B", cmbB, Tema.HijauGrafik));
-        filter.Controls.Add(BuatGrupField("Indikator", cmbIndikator));
-        filter.Controls.Add(bandingkan);
+        Control grupIndikator = BuatGrupField("Indikator", cmbIndikator);
+        filter.Controls.Add(grupIndikator);
+        filter.Controls.Add(BuatGrupTombol(bandingkan, 140, grupIndikator));
         FlowLayoutPanel kartuFilter = BuatKotak();
         kartuFilter.Controls.Add(filter);
         kolom.Controls.Add(kartuFilter);

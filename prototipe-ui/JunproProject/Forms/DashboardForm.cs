@@ -100,7 +100,11 @@ public sealed class DashboardForm : FormDasar
                 tahunGrafik.Select(t => t.ToString()).ToArray(),
                 tahunGrafik.Select(t => trenSuhu.NilaiPada(t) - awal).ToArray(),
                 Tema.Teal, Tema.Navy,
-                v => (v < 0 ? "−" : "+") + Format.Angka(Math.Abs(v), "0.0") + "°")
+                v =>
+                {
+                    double bulat = Math.Round(v, 1, MidpointRounding.AwayFromZero);
+                    return (bulat < 0 ? "−" : "+") + Format.Angka(Math.Abs(bulat), "0.0") + "°";
+                })
             {
                 Size = new Size(lebarKiri - 36, 230),
                 Margin = new Padding(0, 0, 0, 6)
@@ -152,20 +156,21 @@ public sealed class DashboardForm : FormDasar
 
     private Control BuatFilter()
     {
+        // Desain: pencarian, provinsi, kota, dan tombol dalam satu baris.
         FlowLayoutPanel filter = new FlowLayoutPanel
         {
             AutoSize = true,
-            FlowDirection = FlowDirection.TopDown,
+            FlowDirection = FlowDirection.LeftToRight,
             WrapContents = false,
-            Margin = new Padding(0, 14, 0, 16)
+            Margin = new Padding(0, 2, 0, 2)
         };
 
         // --- Pencarian cepat dengan autocomplete (pola Lab 10.1) ---
         TextBox txtCari = new TextBox
         {
-            Width = 440,
+            Width = 190,
             Font = Tema.Huruf(10),
-            PlaceholderText = "Ketik nama kota atau kabupaten…",
+            PlaceholderText = "Ketik nama kota…",
             AutoCompleteMode = AutoCompleteMode.SuggestAppend,
             AutoCompleteSource = AutoCompleteSource.CustomSource,
             AutoCompleteCustomSource = BuatDaftarKota(),
@@ -185,8 +190,8 @@ public sealed class DashboardForm : FormDasar
         filter.Controls.Add(BuatGrupField("Cari Kota / Kabupaten", txtCari));
 
         // --- Pilihan provinsi dan kota ---
-        cmbProvinsi = BuatCombo(210);
-        cmbKota = BuatCombo(210);
+        cmbProvinsi = BuatCombo(140);
+        cmbKota = BuatCombo(140);
         ComboBox provinsi = cmbProvinsi, kota = cmbKota;
 
         provinsi.Items.AddRange(DataIklim.DaftarProvinsi().Cast<object>().ToArray());
@@ -209,22 +214,14 @@ public sealed class DashboardForm : FormDasar
         };
         provinsi.SelectedItem = provinsiDipilih;
 
-        Button tampilkan = BuatTombol("Tampilkan Data", 160, 32);
-        tampilkan.Margin = new Padding(0, 22, 0, 0);
+        filter.Controls.Add(BuatGrupField("Pilih Provinsi", provinsi));
+        Control grupKota = BuatGrupField("Pilih Kota", kota);
+        filter.Controls.Add(grupKota);
+
+        Button tampilkan = BuatTombol("Tampilkan Data");
         tampilkan.Enabled = !sedangMemuat;
         tampilkan.Click += (s, e) => MulaiMemuat();
-
-        FlowLayoutPanel baris = new FlowLayoutPanel
-        {
-            AutoSize = true,
-            FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = false,
-            Margin = new Padding(0, 6, 0, 0)
-        };
-        baris.Controls.Add(BuatGrupField("Pilih Provinsi", provinsi));
-        baris.Controls.Add(BuatGrupField("Pilih Kota", kota));
-        baris.Controls.Add(tampilkan);
-        filter.Controls.Add(baris);
+        filter.Controls.Add(BuatGrupTombol(tampilkan, 140, grupKota));
         return filter;
     }
 

@@ -104,18 +104,23 @@ public sealed class ChatForm : FormDasar
         {
             Button b = new TombolNadi(JenisTombol.Chip) { Text = pertanyaan, Size = new Size(60, 30), AutoSize = true };
             b.Font = Tema.Huruf(8.5f, FontStyle.Bold);
-            b.Padding = new Padding(6, 0, 6, 0);
+            b.Padding = new Padding(2, 0, 2, 0);
             b.Click += (s, e) => Kirim(pertanyaan);
             tombolSaran.Add(b);
         }
         FlowLayoutPanel barisSaran = BuatBaris(0, new Control[] { lblSaran }.Concat(tombolSaran).ToArray());
         barisSaran.Margin = new Padding(16, 10, 0, 0);
+        // Jarak antarchip lebih rapat agar ketiga chip muat di dalam kartu (sebelumnya terpotong).
+        foreach (Control c in barisSaran.Controls)
+            c.Margin = new Padding(c.Margin.Left, c.Margin.Top, 8, c.Margin.Bottom);
         kartuChat.Controls.Add(barisSaran);
 
         // --- Input pesan ---
         txtPesan = new TextBox
         {
-            Width = lebarDalam - 32 - 140 - 64 - 30,
+            // Kotak isian (lebar teks + 84 untuk ikon/penghitung) + jarak 12 + tombol Kirim 110,
+            // dengan tepi kiri/kanan 16 seperti header, agar Kirim rata kanan.
+            Width = lebarDalam - 32 - 12 - 110 - 84,
             MaxLength = BatasKarakter,
             Font = Tema.Huruf(11),
             PlaceholderText = $"Tulis pertanyaan tentang iklim {profil.Wilayah.Kota}…",

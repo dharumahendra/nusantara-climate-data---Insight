@@ -16,7 +16,7 @@
 
 1. Ekstrak `NADI-v1.0.0-win-x64.zip` ke folder mana saja (misalnya `D:\NADI`).
 2. **Bila memakai PostgreSQL:** klik ganda `siapkan-database.bat`, lalu isi password PostgreSQL Anda.
-   Skrip ini otomatis membuat database `nadi`, membuat tabel dan 22 wilayah awal, serta menulis `appsettings.local.json` di folder yang sama.
+   Skrip ini otomatis membuat database `nadi`, membuat tabel dan 50 wilayah awal (38 provinsi), serta menulis `appsettings.local.json` di folder yang sama.
 3. Klik ganda `NADI.exe`.
 
 > Pengguna yang ingin mengatur sendiri bisa menyalin `appsettings.example.json` menjadi `appsettings.local.json`, mengisi `ConnectionStrings:Nadi`, dan menjalankan `database\schema.sql` secara manual. Skemanya aman dijalankan ulang.
