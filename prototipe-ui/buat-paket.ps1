@@ -14,12 +14,18 @@
     .\prototipe-ui\buat-paket.ps1 -KonfigDemo konfigurasi-demo\appsettings.local.json
     Menyertakan konfigurasi demo (database cloud, user terbatas) sebagai
     appsettings.local.json di paket, agar NADI.exe langsung tersambung.
+
+.EXAMPLE
+    .\prototipe-ui\buat-paket.ps1 -KonfigTertanam konfigurasi-demo\appsettings.local.json
+    Menanam konfigurasi demo ke dalam NADI.exe, sehingga exe langsung tersambung
+    ke database cloud tanpa berkas appsettings.local.json di sampingnya.
 #>
 [CmdletBinding()]
 param(
     [string]$Versi = "1.0.0",
     [string]$Keluaran = "dist",
-    [string]$KonfigDemo
+    [string]$KonfigDemo,
+    [string]$KonfigTertanam
 )
 
 $ErrorActionPreference = "Stop"
@@ -30,6 +36,20 @@ $folderDist = Join-Path $root $Keluaran
 $folderPaket = Join-Path $folderDist "NADI"
 $zip = Join-Path $folderDist "NADI-v$Versi-win-x64.zip"
 
+function Periksa-Konfig([string]$path) {
+    $sumber = if ([IO.Path]::IsPathRooted($path)) { $path } else { Join-Path $root $path }
+    if (-not (Test-Path $sumber)) { throw "Konfigurasi tidak ditemukan: $sumber" }
+    try { $isi = Get-Content $sumber -Raw | ConvertFrom-Json } catch { throw "Konfigurasi bukan JSON valid: $sumber" }
+    if (-not $isi.ConnectionStrings.Nadi) { throw "Konfigurasi tidak berisi ConnectionStrings.Nadi." }
+    if ($isi.ConnectionStrings.Nadi -match 'Host=(localhost|127\.0\.0\.1)') {
+        throw "Konfigurasi masih mengarah ke database lokal."
+    }
+    return (Resolve-Path $sumber).Path
+}
+
+$argTertanam = @()
+if ($KonfigTertanam) { $argTertanam = @("-p:KonfigTertanam=$(Periksa-Konfig $KonfigTertanam)") }
+
 if (Test-Path $folderDist) { Remove-Item $folderDist -Recurse -Force }
 New-Item -ItemType Directory -Path $folderPaket | Out-Null
 
@@ -37,7 +57,7 @@ Write-Host "[1/4] Publish (self-contained, satu berkas)..." -ForegroundColor Cya
 dotnet publish $proyek -c Release -r win-x64 --self-contained true `
     -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
     -p:EnableCompressionInSingleFile=true -p:DebugType=none `
-    -p:Version=$Versi -o $folderPaket -nologo -v q
+    -p:Version=$Versi @argTertanam -o $folderPaket -nologo -v q
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish gagal." }
 
 Write-Host "[2/4] Menyalin berkas pendamping..." -ForegroundColor Cyan
@@ -65,14 +85,7 @@ Get-ChildItem $folderPaket -Recurse -Include *.pdb | Remove-Item -Force
 
 # Konfigurasi demo disalin SETELAH pemeriksaan di atas, karena memang sengaja dibawa.
 if ($KonfigDemo) {
-    $sumberKonfig = if ([IO.Path]::IsPathRooted($KonfigDemo)) { $KonfigDemo } else { Join-Path $root $KonfigDemo }
-    if (-not (Test-Path $sumberKonfig)) { throw "Konfigurasi demo tidak ditemukan: $sumberKonfig" }
-    try { $isiKonfig = Get-Content $sumberKonfig -Raw | ConvertFrom-Json } catch { throw "Konfigurasi demo bukan JSON valid: $sumberKonfig" }
-    if (-not $isiKonfig.ConnectionStrings.Nadi) { throw "Konfigurasi demo tidak berisi ConnectionStrings.Nadi." }
-    if ($isiKonfig.ConnectionStrings.Nadi -match 'Host=(localhost|127\.0\.0\.1)') {
-        throw "Konfigurasi demo masih mengarah ke database lokal."
-    }
-    Copy-Item $sumberKonfig (Join-Path $folderPaket "appsettings.local.json")
+    Copy-Item (Periksa-Konfig $KonfigDemo) (Join-Path $folderPaket "appsettings.local.json")
     Write-Host "      Konfigurasi demo disertakan sebagai appsettings.local.json." -ForegroundColor Yellow
 }
 

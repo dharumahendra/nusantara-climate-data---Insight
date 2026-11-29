@@ -27,6 +27,16 @@
     <EmbeddedResource Include="Resources\Font\PlusJakartaSans-Bold.ttf" LogicalName="font-bold" />
   </ItemGroup>
 
+  <!-- Konfigurasi demo (database cloud + API key) yang ditanam ke NADI.exe, hanya bila
+       build diberi -p:KonfigTertanam=<path>. Berkasnya tidak di-commit; lihat
+       buat-paket.ps1 -KonfigTertanam. Tanpa properti ini, exe tidak membawa rahasia apa pun. -->
+  <ItemGroup Condition="'$(KonfigTertanam)' != ''">
+    <EmbeddedResource Include="$(KonfigTertanam)" LogicalName="konfigurasi-tertanam" />
+  </ItemGroup>
+  <Target Name="CekKonfigTertanam" BeforeTargets="BeforeBuild" Condition="'$(KonfigTertanam)' != ''">
+    <Error Condition="!Exists('$(KonfigTertanam)')" Text="KonfigTertanam tidak ditemukan: $(KonfigTertanam)" />
+  </Target>
+
   <!-- Connection string PostgreSQL dibaca dari appsettings.local.json di root
        repo (tidak di-commit, PRD §11.5); disalin ke folder output bila ada.
        Hanya untuk build Debug: paket Release tidak boleh membawa rahasia lokal
