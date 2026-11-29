@@ -151,6 +151,14 @@ Untuk paket yang langsung tersambung ke database cloud:
 .\prototipe-ui\buat-paket.ps1 -KonfigDemo konfigurasi-demo\appsettings.local.json
 ```
 
+Agar `NADI.exe` langsung tersambung tanpa berkas tambahan, tanam konfigurasinya ke dalam exe:
+
+```powershell
+.\prototipe-ui\buat-paket.ps1 -KonfigTertanam konfigurasi-demo\appsettings.local.json
+```
+
+Aplikasi mencari setiap nilai di `appsettings.local.json` di samping exe lebih dulu, lalu memakai konfigurasi tertanam bila nilainya tidak ada. Tanpa opsi ini, exe tidak membawa rahasia apa pun.
+
 Skrip ini menghasilkan folder `dist\NADI\` (satu `NADI.exe` mandiri tanpa perlu .NET, skrip `siapkan-database`, skema, contoh konfigurasi, dan panduan) serta `dist\NADI-v1.0.0-win-x64.zip`. Folder `dist/` tidak ikut di-commit, dan paket tidak pernah membawa `appsettings.local.json` milik pengembang. Panduan pemakaian untuk pengguna ada di [`docs/PANDUAN.md`](docs/PANDUAN.md).
 
 ## Pengujian

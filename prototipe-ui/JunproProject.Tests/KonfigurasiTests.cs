@@ -58,6 +58,40 @@ public class KonfigurasiTests : IDisposable
             () => KonfigurasiLokal.BacaDari(Tulis("ini bukan json"), "Gemini", "ApiKey"));
     }
 
+    private const string JsonTertanam = """
+        { "ConnectionStrings": { "Nadi": "Host=cloud;Database=nadi" }, "Gemini": { "ApiKey": "kunci-tertanam" } }
+        """;
+
+    [Fact]
+    public void BacaBerlapis_TanpaFile_MemakaiKonfigurasiTertanam()
+    {
+        string tidakAda = Path.Combine(folder, "tidak-ada.json");
+        Assert.Equal("Host=cloud;Database=nadi",
+            KonfigurasiLokal.BacaBerlapis(tidakAda, JsonTertanam, "ConnectionStrings", "Nadi"));
+    }
+
+    [Fact]
+    public void BacaBerlapis_FileMenangAtasKonfigurasiTertanam()
+    {
+        string path = Tulis("""{ "Gemini": { "ApiKey": "kunci-file" } }""");
+        Assert.Equal("kunci-file", KonfigurasiLokal.BacaBerlapis(path, JsonTertanam, "Gemini", "ApiKey"));
+    }
+
+    [Fact]
+    public void BacaBerlapis_KunciKosongDiFile_JatuhKeKonfigurasiTertanam()
+    {
+        // Mis. pengguna hanya menyimpan API key lewat Pengaturan: connection string tetap dari exe.
+        string path = Tulis("""{ "ConnectionStrings": { "Nadi": "" }, "Gemini": { "ApiKey": "kunci-file" } }""");
+        Assert.Equal("Host=cloud;Database=nadi",
+            KonfigurasiLokal.BacaBerlapis(path, JsonTertanam, "ConnectionStrings", "Nadi"));
+    }
+
+    [Fact]
+    public void BacaBerlapis_TanpaFileDanTanpaTertanam_MengembalikanNull()
+    {
+        Assert.Null(KonfigurasiLokal.BacaBerlapis(Path.Combine(folder, "tidak-ada.json"), null, "Gemini", "ApiKey"));
+    }
+
     // ---------- PilihanTerakhir ----------
 
     [Fact]
