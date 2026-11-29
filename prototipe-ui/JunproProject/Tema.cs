@@ -55,12 +55,37 @@ public static class Tema
         return p;
     }
 
-    // Warna latar induk, untuk mengisi sudut di luar bentuk bulat.
-    public static Color LatarInduk(Control c)
+    // Wadah di atas latar halaman yang ikut menampilkan ornamen latar (lihat PanelLatar),
+    // dan kontrol bersudut bulat yang mengisi sendiri latarnya.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Control, object> tembus = new();
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Control, object> berbingkai = new();
+
+    public static void TandaiTembus(Control c) => tembus.AddOrUpdate(c, true);
+    public static bool Tembus(Control c) => tembus.TryGetValue(c, out _);
+    public static void TandaiBerbingkai(Control c) => berbingkai.AddOrUpdate(c, true);
+    public static bool Berbingkai(Control c) => berbingkai.TryGetValue(c, out _);
+
+    // Mengisi area kontrol dengan apa yang tampak di belakangnya: warna kartu induk, atau
+    // latar halaman lengkap dengan ornamennya. Dipakai untuk sudut di luar bentuk bulat,
+    // agar tidak muncul kotak berwarna beda di sudut kartu dan tombol.
+    public static void IsiLatarInduk(Control c, Graphics g)
     {
         for (Control? p = c.Parent; p != null; p = p.Parent)
-            if (p.BackColor.A == 255) return p.BackColor;
-        return Latar;
+        {
+            if (p is PanelLatar || Tembus(p))
+            {
+                PanelLatar.GambarDi(c, g);
+                return;
+            }
+            if (p.BackColor.A == 255)
+            {
+                using SolidBrush b = new(p.BackColor);
+                g.FillRectangle(b, 0, 0, c.Width, c.Height);
+                return;
+            }
+        }
+        using SolidBrush l = new(Latar);
+        g.FillRectangle(l, 0, 0, c.Width, c.Height);
     }
 
     // Plus Jakarta Sans ditanam di NADI.exe (desain export.zip, PRD §13). Didaftarkan ke GDI+
@@ -147,8 +172,12 @@ public static class Format
         return v.ToString("0", Id) + " hari";
     }
 
-    public static string Perubahan(Indikator i, double v) =>
-        (v < 0 ? "−" : "+") + Nilai(i, Math.Abs(v));
+    // Tanda dipilih dari nilai yang sudah dibulatkan, agar tidak muncul "−0,0".
+    public static string Perubahan(Indikator i, double v)
+    {
+        double bulat = Math.Round(v, AdalahSuhu(i) ? 1 : 0, MidpointRounding.AwayFromZero);
+        return (bulat < 0 ? "−" : "+") + Nilai(i, Math.Abs(bulat));
+    }
 
     public static string PolaSumbu(Indikator i) =>
         AdalahSuhu(i) ? "0.0" : i == Indikator.CurahHujan ? "N0" : "0";

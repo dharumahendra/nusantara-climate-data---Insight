@@ -68,7 +68,7 @@ public class TombolNadi : Button
     protected override void OnPaint(PaintEventArgs e)
     {
         Graphics g = e.Graphics;
-        g.Clear(Tema.LatarInduk(this));
+        Tema.IsiLatarInduk(this, g);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         var (latar, garis, teks) = Warna();
 
@@ -139,7 +139,7 @@ public sealed class ItemNav : Control
     protected override void OnPaint(PaintEventArgs e)
     {
         Graphics g = e.Graphics;
-        g.Clear(Tema.LatarInduk(this));
+        Tema.IsiLatarInduk(this, g);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         if (aktif || diAtas)
         {
@@ -147,7 +147,9 @@ public sealed class ItemNav : Control
             using SolidBrush b = new(aktif ? Tema.NavAktif : Tema.TealMuda);
             g.FillPath(b, p);
         }
-        if (Focused && ShowFocusCues)
+        // Menu aktif sudah ditandai blok teal; cincin fokus hanya untuk menu lain
+        // (saat aplikasi dibuka, fokus jatuh ke menu aktif dan cincinnya tampak seperti bingkai).
+        if (Focused && ShowFocusCues && !aktif)
         {
             using GraphicsPath p = Tema.Bulat(new RectangleF(1, 1, Width - 3, Height - 3), 9);
             using Pen pen = new(Tema.TealTeks, 2f);
@@ -193,7 +195,29 @@ public sealed class PanelLatar : Panel
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
-        Graphics g = e.Graphics;
+        GambarOrnamen(e.Graphics);
+    }
+
+    // Menggambar latar halaman (warna + ornamen) di area kontrol c, dengan posisi yang
+    // dihitung dari letak c terhadap halaman. Transparansi bawaan WinForms tidak dipakai
+    // karena pada wadah bertingkat ornamennya tergambar bergeser.
+    public static void GambarDi(Control c, Graphics g)
+    {
+        using (SolidBrush b = new(Tema.Latar)) g.FillRectangle(b, 0, 0, c.Width, c.Height);
+        PanelLatar? halaman = null;
+        for (Control? p = c is PanelLatar ? c : c.Parent; p != null; p = p.Parent)
+            if (p is PanelLatar pl) { halaman = pl; break; }
+        if (halaman == null || !c.IsHandleCreated || !halaman.IsHandleCreated) return;
+
+        Point o = halaman.PointToClient(c.PointToScreen(Point.Empty));
+        var keadaan = g.Save();
+        g.TranslateTransform(-o.X, -o.Y);
+        halaman.GambarOrnamen(g);
+        g.Restore(keadaan);
+    }
+
+    private void GambarOrnamen(Graphics g)
+    {
         g.SmoothingMode = SmoothingMode.AntiAlias;
         int dy = AutoScrollPosition.Y;
         float cx = ClientSize.Width - 60, cy = 40 + dy;
@@ -240,7 +264,7 @@ public sealed class BilahMemuat : Control
     protected override void OnPaint(PaintEventArgs e)
     {
         Graphics g = e.Graphics;
-        g.Clear(Tema.LatarInduk(this));
+        Tema.IsiLatarInduk(this, g);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         using (GraphicsPath p = Tema.Bulat(new RectangleF(0, 0, Width - 1, Height - 1), Height / 2f))
         using (SolidBrush b = new(Tema.Garis))
@@ -269,7 +293,7 @@ public sealed class JejakTahap : Control
     protected override void OnPaint(PaintEventArgs e)
     {
         Graphics g = e.Graphics;
-        g.Clear(Tema.LatarInduk(this));
+        Tema.IsiLatarInduk(this, g);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         using (GraphicsPath p = Tema.Bulat(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), 10))
         {
@@ -325,7 +349,7 @@ public sealed class ChipIkon : Control
     protected override void OnPaint(PaintEventArgs e)
     {
         Graphics g = e.Graphics;
-        g.Clear(Tema.LatarInduk(this));
+        Tema.IsiLatarInduk(this, g);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         using (GraphicsPath p = Tema.Bulat(new RectangleF(0, 0, Width - 1, Height - 1), Width / 4f))
         using (SolidBrush b = new(BackColor))
