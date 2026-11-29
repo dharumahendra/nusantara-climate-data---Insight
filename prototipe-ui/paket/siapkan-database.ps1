@@ -112,7 +112,7 @@ if ($ada.Keluaran -ne "1") {
     Write-Host "      database '$Database' sudah ada, dipakai."
 }
 
-Write-Host "[3/4] Menjalankan skema (tabel dan 22 wilayah awal)..."
+Write-Host "[3/4] Menjalankan skema (tabel dan 50 wilayah awal dari 38 provinsi)..."
 $skema = Psql-Jalankan $Database @("-f", $fileSkema)
 if (-not $skema.Berhasil) { Gagal "Skema gagal dijalankan.`n$($skema.Keluaran)" }
 $jumlah = Psql-Jalankan $Database @("-c", "SELECT count(*) FROM wilayah")
